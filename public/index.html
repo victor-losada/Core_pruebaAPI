@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Core</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body>
+    <div class="app">
+      <header>
+        <div>
+          <p class="kicker">MT5 BRIDGE</p>
+          <h1>Core</h1>
+          <p class="lede">Snapshots, trades y desconexión de demo, challenge o real.</p>
+        </div>
+        <label class="user">
+          <span>USUARIO RAPIDAPI</span>
+          <input id="user" placeholder="X-RapidAPI-User" autocomplete="off" />
+        </label>
+      </header>
+      <aside>
+        <div class="row">
+          <h2>CUENTAS</h2>
+          <button class="primary" id="toggle" type="button">Conectar</button>
+        </div>
+        <form id="form" class="form" hidden>
+          <label><span>LOGIN</span><input id="login" inputmode="numeric" autocomplete="off" /></label>
+          <label><span>SERVIDOR</span><input id="server" autocomplete="off" /></label>
+          <label><span>CONTRASEÑA INVESTOR</span><input id="password" type="password" autocomplete="off" /></label>
+          <div class="kinds" id="kinds"></div>
+          <label class="check"><input id="investor" type="checkbox" checked /> Solo lectura (investor)</label>
+          <button class="primary" type="submit">Enviar al Bridge</button>
+        </form>
+        <div id="list"></div>
+      </aside>
+      <section>
+        <div id="notice"></div>
+        <div id="detail"></div>
+      </section>
+    </div>
+    <script src="/app.js" type="module"></script>
+  </body>
+</html>
