@@ -6,7 +6,8 @@ import test from "node:test";
 
 const dir = mkdtempSync(path.join(tmpdir(), "core-"));
 process.env.DATABASE_PATH = path.join(dir, "core.sqlite");
-process.env.BRIDGE_URL = "http://127.0.0.1:9";
+delete process.env.RAPIDAPI_KEY;
+delete process.env.RAPIDAPI_HOST;
 process.env.CORE_API_KEY = "";
 
 const { createApp } = await import("../src/index.js");
@@ -133,7 +134,7 @@ test("desconecta demo, challenge fallido y real sin filtrar el tipo", async () =
   }
 });
 
-test("connect no crea la cuenta si el Bridge no responde y exige el usuario", async () => {
+test("connect exige la suscripción gratuita de RapidAPI y no llama al origen", async () => {
   const missing = await post("/accounts/connect", {
     mt5_login: 1,
     mt5_password: "secret",
@@ -141,14 +142,17 @@ test("connect no crea la cuenta si el Bridge no responde y exige el usuario", as
   });
   assert.equal(missing.status, 400);
 
-  const down = await post(
-    "/accounts/connect",
-    { mt5_login: 12345678, mt5_password: "secret", mt5_server: "Broker-Server", kind: "demo" },
-    { "x-rapidapi-user": "user-1" },
-  );
-  assert.equal(down.status, 502);
+  const direct = await post("/accounts/connect", {
+    mt5_login: 12345678,
+    mt5_password: "secret",
+    mt5_server: "Broker-Server",
+    kind: "demo",
+  });
+  assert.equal(direct.status, 400);
+  assert.match(direct.body.error, /RapidAPI/);
   const list = await fetch(`${base}/accounts`).then((response) => response.json());
   assert.equal(list.accounts.some((account) => account.login === "12345678"), false);
+  assert.equal(list.bridgeUrl, "RapidAPI sin configurar");
 });
 
 test("webhook rechaza la clave cuando CORE_API_KEY está definido", async () => {

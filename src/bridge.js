@@ -1,5 +1,19 @@
+const SUSCRIPCION =
+  "Suscríbete al plan gratuito en RapidAPI y configura RAPIDAPI_KEY y RAPIDAPI_HOST (el host termina en .p.rapidapi.com). El Core no llama al origen del Bridge: eso se salta la suscripción.";
+
+export function rapidGateway() {
+  const key = (process.env.RAPIDAPI_KEY || "").trim();
+  const host = (process.env.RAPIDAPI_HOST || "")
+    .trim()
+    .replace(/^https?:\/\//, "")
+    .replace(/\/.*$/, "")
+    .toLowerCase();
+  return { key, host, ok: Boolean(key) && host.endsWith(".p.rapidapi.com") };
+}
+
 export function bridgeBase() {
-  return (process.env.BRIDGE_URL || "http://localhost:8088").replace(/\/$/, "");
+  const gate = rapidGateway();
+  return gate.ok ? `https://${gate.host}` : "RapidAPI sin configurar";
 }
 
 export function coreKeyOk(headerKey, authorization) {
@@ -18,16 +32,19 @@ function safeEqual(a, b) {
   return mismatch === 0;
 }
 
-export async function callBridge(path, body, rapidUser, rapidKey) {
+export async function callBridge(path, body) {
+  const gate = rapidGateway();
+  if (!gate.ok) {
+    return { ok: false, status: 400, body: null, error: SUSCRIPCION };
+  }
   try {
-    const headers = {
-      "content-type": "application/json",
-      "X-RapidAPI-User": rapidUser,
-    };
-    if (rapidKey) headers["X-RapidAPI-Key"] = rapidKey;
-    const response = await fetch(`${bridgeBase()}${path}`, {
+    const response = await fetch(`https://${gate.host}${path}`, {
       method: "POST",
-      headers,
+      headers: {
+        "content-type": "application/json",
+        "X-RapidAPI-Key": gate.key,
+        "X-RapidAPI-Host": gate.host,
+      },
       body: JSON.stringify(body),
       signal: AbortSignal.timeout(12_000),
     });
@@ -60,7 +77,8 @@ function scrub(value) {
 }
 
 export function bridgeMessage(result) {
-  if (result.error || result.status === 0) return "No hay conexión con el Bridge.";
+  if (result.error) return result.error;
+  if (result.status === 0) return "No hay conexión con RapidAPI.";
   const body = result.body && typeof result.body === "object" ? result.body : {};
   const detail = body.detail ?? body.error ?? body.message;
   if (typeof detail === "string" && detail.trim()) return detail.slice(0, 240);

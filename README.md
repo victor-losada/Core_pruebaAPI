@@ -1,38 +1,67 @@
 # Core
 
-Servicio Node.js + Express que consume el [MT5 Bridge](https://github.com/victor-losada/Bridge2.0).
+Servicio Node.js + Express que consume el MT5 Bridge **a través de RapidAPI**.
 
-El Bridge manda eventos. Este Core los guarda en SQLite y deja ver el último snapshot, los trades y desconectar **cualquier** cuenta (demo, challenge fallido o real). El tipo de cuenta no bloquea la desconexión.
+El Bridge manda eventos al webhook. Este Core los guarda en SQLite y deja ver el último snapshot, los trades y desconectar cualquier cuenta (demo, challenge fallido o real). El tipo de cuenta no bloquea la desconexión.
 
-## Arranque
+Conectar y desconectar **no llaman a `localhost:8088`**. Esa llamada se salta la suscripción. Salen por el gateway `https://<host>.p.rapidapi.com` con la key del plan al que te suscribiste, incluido el gratuito.
 
-Requiere Node 22+.
+## Prueba desde tu máquina
+
+1. En RapidAPI abre la API del Bridge y pulsa **Subscribe** en el plan de **$0**. Completa esa suscripción. Sin ese paso la key no autoriza y RapidAPI responde 401/403.
+2. En el snippet de código de RapidAPI copia `X-RapidAPI-Key` y `X-RapidAPI-Host`. El host termina en `.p.rapidapi.com`.
+3. En el Core:
 
 ```bash
 npm install
 cp .env.example .env
-npm start
 ```
 
-Por defecto escucha en el puerto `8000`. El Bridge debería apuntar aquí:
+```env
+RAPIDAPI_KEY=la-key-que-sale-despues-de-suscribirte
+RAPIDAPI_HOST=tu-api.p.rapidapi.com
+CORE_API_KEY=una-clave-larga-solo-tuya
+```
+
+4. En el Bridge (Windows), la misma `CORE_API_KEY` y la URL pública de este webhook, no el origen local del Manager:
 
 ```env
 CORE_EVENTS_URL=http://localhost:8000/webhook
-CORE_API_KEY=cambia-esta-clave
+CORE_API_KEY=una-clave-larga-solo-tuya
 ```
 
-`/internal/bridge/events` acepta el mismo POST, por si el Bridge ya usa esa ruta.
+Si el Bridge corre en otra máquina, cambia `localhost:8000` por una URL que ese proceso sí alcance. El webhook es del Core. El connect no.
+
+5. Arranca el Core (Node 22+):
+
+```bash
+npm start
+```
+
+6. Abre la consola del Core, **Conectar**, y manda login, contraseña investor y servidor. El Core hace:
+
+```http
+POST https://tu-api.p.rapidapi.com/api/v1/accounts/connect
+X-RapidAPI-Key: la-key-de-la-suscripcion
+X-RapidAPI-Host: tu-api.p.rapidapi.com
+```
+
+RapidAPI identifica al suscriptor, inyecta `X-RapidAPI-User` y descuenta la petición del plan. No pongas tú ese header para inventar un usuario.
+
+7. Cuando el terminal entra, el Bridge hace `POST /webhook` con `account.snapshot`, `connection.status`, `position.*` y `trade.closed`. La consola muestra balance, equity y trades.
+8. **Desconectar** reenvía `POST /api/v1/accounts/me/disconnect` por el mismo gateway. Sirve para demo, challenge fallido o real. Si RapidAPI dice que el slot ya no existe (404), la cuenta queda desconectada aquí. Si el gateway no contesta, no se borra sola: confirma otra vez y usa **Quitar de la lista de todos modos**.
 
 ## Variables
 
-| Variable | Default | Uso |
-| --- | --- | --- |
-| `BRIDGE_URL` | `http://localhost:8088` | Base del Bridge, sin barra final |
-| `CORE_API_KEY` | vacío | Si tiene valor, el webhook exige `X-API-Key` o `Bearer` |
-| `DATABASE_PATH` | `./data/core.sqlite` | SQLite |
-| `PORT` | `8000` | Puerto del Core |
+| Variable | Uso |
+| --- | --- |
+| `RAPIDAPI_KEY` | Key de la app suscrita al plan. Obligatoria para connect y disconnect. |
+| `RAPIDAPI_HOST` | Host del snippet, `*.p.rapidapi.com`. Sin esto el Core no llama a nadie. |
+| `CORE_API_KEY` | Si tiene valor, el webhook exige `X-API-Key` o `Bearer`. |
+| `DATABASE_PATH` | SQLite. Default `./data/core.sqlite`. |
+| `PORT` | Default `8000`. |
 
-La contraseña de MT5 no se guarda. Solo se reenvía al Bridge en el connect.
+La contraseña de MT5 no se guarda. Solo viaja en el POST hacia RapidAPI.
 
 ## API
 
@@ -40,14 +69,7 @@ La contraseña de MT5 no se guarda. Solo se reenvía al Bridge en el connect.
 
 Eventos: `account.snapshot`, `trade.closed`, `position.opened`, `position.updated`, `position.closed`, `connection.status`. Acepta `account_id` o `accountId`, y el `data` en snake_case o camelCase.
 
-```bash
-curl -X POST http://localhost:8000/webhook \
-  -H "Content-Type: application/json" \
-  -H "X-API-Key: cambia-esta-clave" \
-  -d "{\"event\":\"account.snapshot\",\"account_id\":\"uuid\",\"mt5_login\":12345678,\"timestamp\":\"2026-12-08T18:00:00Z\",\"data\":{\"balance\":10000,\"equity\":10020,\"margin\":0,\"free_margin\":10020,\"profit\":20,\"currency\":\"USD\",\"leverage\":100}}"
-```
-
-Responde `{ "ok": true }` cuando lo guardó.
+`/internal/bridge/events` acepta el mismo POST.
 
 ### `GET /accounts/:accountId`
 
@@ -59,30 +81,22 @@ Lista para la consola.
 
 ### `POST /accounts/connect`
 
-Reenvía al Bridge `POST {BRIDGE_URL}/api/v1/accounts/connect` con el header `X-RapidAPI-User`.
+Reenvía al gateway `POST /api/v1/accounts/connect`. No acepta un `X-RapidAPI-User` elegido por el cliente.
 
 ```bash
 curl -X POST http://localhost:8000/accounts/connect \
   -H "Content-Type: application/json" \
-  -H "X-RapidAPI-User: usuario-rapidapi" \
   -d "{\"mt5_login\":12345678,\"mt5_password\":\"INVESTOR\",\"mt5_server\":\"Broker-Server\",\"investor\":true,\"kind\":\"demo\"}"
 ```
 
-`kind` (`demo`, `challenge`, `real`) es solo una etiqueta local. El Core genera `account_id` si no lo mandas.
+`kind` (`demo`, `challenge`, `real`) es solo una etiqueta local. El Core genera `account_id` si no lo mandas. Si faltan `RAPIDAPI_KEY` o un host `*.p.rapidapi.com`, responde 400 y no crea la cuenta.
 
 ### `POST /accounts/disconnect`
 
-Reenvía al Bridge `POST {BRIDGE_URL}/api/v1/accounts/me/disconnect` con `{ "account_id": "..." }` y el mismo header.
+Reenvía `POST /api/v1/accounts/me/disconnect` con `{ "account_id": "..." }` por el mismo gateway.
 
 ```bash
 curl -X POST http://localhost:8000/accounts/disconnect \
   -H "Content-Type: application/json" \
-  -H "X-RapidAPI-User: usuario-rapidapi" \
   -d "{\"account_id\":\"uuid\"}"
 ```
-
-Si el Bridge responde 404 (el slot ya no existe), la cuenta queda desconectada en el Core. Si el Bridge está caído, responde error. `{"account_id":"...","force":true}` la quita de la lista igual: sirve para un challenge ya muerto cuando el terminal no contesta.
-
-## Consola
-
-`http://localhost:8000` muestra balance, equity, trades y el botón de desconectar en cada cuenta.

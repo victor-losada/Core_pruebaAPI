@@ -1,5 +1,3 @@
-const USER_KEY = "core.rapidUser";
-const userInput = document.querySelector("#user");
 const listEl = document.querySelector("#list");
 const detailEl = document.querySelector("#detail");
 const noticeEl = document.querySelector("#notice");
@@ -11,9 +9,6 @@ let selected = null;
 let armed = null;
 let accounts = [];
 let bridgeUrl = "";
-
-userInput.value = localStorage.getItem(USER_KEY) || "";
-userInput.addEventListener("change", () => localStorage.setItem(USER_KEY, userInput.value.trim()));
 
 for (const value of ["demo", "challenge", "real"]) {
   const label = document.createElement("label");
@@ -33,11 +28,9 @@ document.querySelector("#toggle").addEventListener("click", () => {
 
 form.addEventListener("submit", async (event) => {
   event.preventDefault();
-  const user = userInput.value.trim();
-  if (!user) return notify("Escribe el usuario RapidAPI.", true);
   const response = await fetch("/accounts/connect", {
     method: "POST",
-    headers: { "content-type": "application/json", "x-rapidapi-user": user },
+    headers: { "content-type": "application/json" },
     body: JSON.stringify({
       mt5_login: document.querySelector("#login").value.trim(),
       mt5_password: document.querySelector("#password").value,
@@ -94,7 +87,7 @@ async function refresh(prefer) {
 
 function renderList() {
   if (!accounts.length) {
-    listEl.innerHTML = `<p class="note">Ninguna cuenta todavía.</p>`;
+    listEl.innerHTML = `<p class="note">Ninguna cuenta todavía. Conecta por RapidAPI o espera el primer evento del Bridge.</p>`;
     return;
   }
   listEl.innerHTML = accounts
@@ -172,7 +165,6 @@ listEl.addEventListener("click", async (event) => {
   }
   armed = null;
   const headers = { "content-type": "application/json" };
-  if (userInput.value.trim()) headers["x-rapidapi-user"] = userInput.value.trim();
   const response = await fetch("/accounts/disconnect", {
     method: "POST",
     headers,
