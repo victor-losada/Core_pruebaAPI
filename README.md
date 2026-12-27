@@ -50,6 +50,8 @@ X-RapidAPI-Host: tu-api.p.rapidapi.com
 
 RapidAPI identifica al suscriptor, inyecta `X-RapidAPI-User` y descuenta la petición del plan. No pongas tú ese header para inventar un usuario.
 
+Si el playground de RapidAPI (el botón Run) responde `Base URL is missing or is not configured properly`, el Core no puede arreglarlo: RapidAPI corta la petición antes del Bridge. En el **Provider Dashboard** de esa API, Hub Listing → General (o Definition → API Specs → Settings), configura la **Base URL** con una URL pública HTTPS del Bridge. `http://localhost:8088` no vale: los servidores de RapidAPI no llegan a tu PC. Cuando el Run del playground deje de devolver ese 400, el Core conecta igual.
+
 7. Cuando el terminal entra, el Bridge hace `POST /webhook` con `account.snapshot`, `connection.status`, `position.*` y `trade.closed`. La consola muestra balance, equity y trades.
 8. **Desconectar** reenvía `POST /api/v1/accounts/me/disconnect` por el mismo gateway. Sirve para demo, challenge fallido o real. Si RapidAPI dice que el slot ya no existe (404), la cuenta queda desconectada aquí. Si el gateway no contesta, no se borra sola: confirma otra vez y usa **Quitar de la lista de todos modos**.
 

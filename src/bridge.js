@@ -80,7 +80,19 @@ export function bridgeMessage(result) {
   if (result.error) return result.error;
   if (result.status === 0) return "No hay conexión con RapidAPI.";
   const body = result.body && typeof result.body === "object" ? result.body : {};
-  const detail = body.detail ?? body.error ?? body.message;
-  if (typeof detail === "string" && detail.trim()) return detail.slice(0, 240);
+  const detail =
+    firstText(body.detail) || firstText(body.error) || firstText(body.message) || firstText(body.messages);
+  if (detail) return detail.slice(0, 240);
   return `El Bridge respondió ${result.status}.`;
+}
+
+function firstText(value) {
+  if (typeof value === "string" && value.trim()) return value.trim();
+  if (Array.isArray(value)) {
+    for (const item of value) {
+      const text = firstText(item);
+      if (text) return text;
+    }
+  }
+  return "";
 }

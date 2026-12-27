@@ -11,6 +11,7 @@ delete process.env.RAPIDAPI_HOST;
 process.env.CORE_API_KEY = "";
 
 const { createApp } = await import("../src/index.js");
+const { bridgeMessage } = await import("../src/bridge.js");
 
 function listen(app) {
   return new Promise((resolve) => {
@@ -172,4 +173,13 @@ test("webhook rechaza la clave cuando CORE_API_KEY está definido", async () => 
   );
   assert.equal(allowed.status, 200);
   process.env.CORE_API_KEY = "";
+});
+
+test("muestra el messages de RapidAPI cuando falta la Base URL", () => {
+  const text = bridgeMessage({
+    ok: false,
+    status: 400,
+    body: { messages: "Base URL is missing or is not configured properly" },
+  });
+  assert.match(text, /Base URL is missing/);
 });
