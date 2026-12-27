@@ -1,3 +1,4 @@
+import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import express from "express";
@@ -13,6 +14,9 @@ import {
   text,
   upsertConnecting,
 } from "./store.js";
+
+const envFile = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", ".env");
+if (fs.existsSync(envFile)) process.loadEnvFile(envFile);
 
 export function createApp() {
   const app = express();

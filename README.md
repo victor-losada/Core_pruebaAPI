@@ -32,11 +32,13 @@ CORE_API_KEY=una-clave-larga-solo-tuya
 
 Si el Bridge corre en otra máquina, cambia `localhost:8000` por una URL que ese proceso sí alcance. El webhook es del Core. El connect no.
 
-5. Arranca el Core (Node 22+):
+5. Arranca el Core (Node 22+). Lee el `.env` solo; no hace falta otra librería. Si lo editas, para el proceso y vuelve a arrancar:
 
 ```bash
 npm start
 ```
+
+La primera línea tiene que decir `bridge=https://tu-api.p.rapidapi.com`. Si dice `bridge=RapidAPI sin configurar`, no leyó la key o el host.
 
 6. Abre la consola del Core, **Conectar**, y manda login, contraseña investor y servidor. El Core hace:
 
